@@ -30,22 +30,36 @@ from sim_tools.distributions import (
     Weibull,
 )
 
-# Candidate distributions with a fit() methodfig
-DISTS = [
+# Candidate distributions with a fit() method
+#
+# DEFAULT_DISTS fitted by default are distributions that do not
+# generate negative values under sim-tools default settings, which suits
+# healthcare simulation outputs such as durations, length of stay and counts.
+# Uniform and Beta are included because their fitted bounds are not set below
+# zero.
+#
+# OTHER_DISTS can generate negative values (Normal is unbounded; Triangular
+# can fall below zero depending on its bounds). They are only fitted if
+# requested explicitly, e.g. fit(dists=[Normal]).
+
+DEFAULT_DISTS = [
     Beta,
     Erlang,
     ErlangK,
     Exponential,
     Gamma,
     Lognormal,
-    Normal,
     PearsonV,
     PearsonVI,
     Poisson,
-    Triangular,
     Uniform,
     Weibull,
 ]
+OTHER_DISTS = [
+    Normal,
+    Triangular,
+]
+DISTS = DEFAULT_DISTS + OTHER_DISTS
 
 
 class FitDist:
@@ -81,7 +95,7 @@ class FitDist:
             sim-tools distribution classes to fit, for example,
             `[Exponential, Gamma, Weibull]`. Pass classes, not instances.
             Each class must be included in `DISTS` and provide a `fit()`
-            class method. If None, all classes in `DISTS` are used.
+            class method. If None, `DEFAULT_DISTS` is used.
         verbose : bool, default=True
             Print the ranked results and guidance on interpreting and
             using them. Set to False to suppress printing.
@@ -94,7 +108,7 @@ class FitDist:
         self.results = {}
 
         if dists is None:
-            dists = DISTS
+            dists = DEFAULT_DISTS
 
         unsupported = [d for d in dists if d not in DISTS]
         if unsupported:
