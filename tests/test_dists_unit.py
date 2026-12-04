@@ -359,8 +359,12 @@ def test_fit(dist_class, params):
     original = dist_class(**params, random_seed=101)
     data = original.sample(100_000)
 
-    # Check estimated parameters from fit() match known parameters used
+    # Check estimated parameters from fit() match known parameters used.
+    # Location is fixed at 0 by default, so estimate it here, as this test
+    # checks that fit() can recover the parameters used
     fit_kwargs = {}
+    if dist_class in (dists.Erlang, dists.ErlangK, dists.Gamma, dists.Weibull):
+        fit_kwargs = {"location": None}
     if dist_class is dists.Beta and min(params["alpha1"], params["alpha2"]) < 1:
         fit_kwargs = {
             "lower_bound": params["lower_bound"],
@@ -420,7 +424,8 @@ def test_fit_zeroes(dist_class, params):
     data = original.sample(100_000)
     data[:10] = 0
 
-    if dist_class is dists.Gamma:
+    # Location is fixed at 0 by default, and these require all data > location
+    if dist_class in (dists.Gamma, dists.Erlang, dists.ErlangK):
         with pytest.raises(ValueError, match="> 0"):
             dist_class.fit(data)
     else:
