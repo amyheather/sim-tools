@@ -67,7 +67,7 @@ Let's make a new synthetic data sample:
 data_min = Erlang(mean=10, stdev=10, location=20, random_seed=1).sample(1000)
 ```
 
-This time, we'll run `fit()` with `verbose=False` to suppress the information message. We can still return the fitting results dataframe with `get_results()`.
+This time, we'll run `fit()` with `verbose=False` to suppress the information message. We can still return the fitting results DataFrame with `get_results()`.
 
 We'll also choose just a few distributions to try by setting `dists=`.
 
