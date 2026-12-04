@@ -1,0 +1,176 @@
+---
+title: Fitting a single distribution
+---
+
+Many distribution classes in sim-tools have a `fit()` method. It estimates the parameters of that distribution from your own data.
+
+`fit()` estimates parameters for the distribution you choose. It does not tell you whether that distribution is a good choice for your data. To fit several distributions and assess goodness of fit, see [Comparing distributions with `FitDist`](02-comparing.qmd).
+
+## Imports
+
+```{python}
+import warnings
+
+from sim_tools.distributions import Beta, Erlang, Lognormal
+from rich import print
+```
+
+## Example data
+
+The examples use two synthetic samples, each of 1,000 values:
+
+* `data`: consultation times in minutes. Every consultation lasts at least 5 minutes.
+* `task_data`: task durations in minutes, which lie between 0 and 60.
+
+```{python}
+# Consultation times which always take at least 5 minutes
+data = Erlang(mean=10, stdev=5, location=5, random_seed=1).sample(1000)
+
+# Task durations which are between 0 and 60 minutes
+task_data = Beta(
+    alpha1=2, alpha2=5, lower_bound=0, upper_bound=60, random_seed=1
+).sample(1000)
+```
+
+## Fitting a distribution
+
+Call `fit()` on the distribution class (not on an instance) and pass your data:
+
+```{python}
+dist = Lognormal.fit(data)
+dist
+```
+
+`fit()` returns a new instance of that distribution, created with the fitted parameters. You can use it straight away in your simulation model, as if you had created it yourself:
+
+```{python}
+dist.sample(5)
+```
+
+### Reusing fitted parameters
+
+You don't need to re-run `fit()` every time you run your model. Call `get_params()` on the fitted distribution to get its parameters, then reuse them directly (for example, by pasting them into your model code or configuration).
+
+```{python}
+params = dist.get_params()
+params
+```
+
+This returns a dictionary keyed by the constructor argument names, so you can recreate the distribution:
+
+```{python}
+Lognormal(**params)
+```
+
+::: {.callout-note}
+The random seed is not part of the parameters. It is not used when fitting, so `get_params()` leaves it out. If you want reproducible samples, pass `random_seed` when you create the distribution, or to `fit()`:
+
+```python
+Lognormal(**params, random_seed=42)
+```
+:::
+
+## Location
+
+Some distributions have a location parameter, which shifts the whole distribution by a fixed amount. This is useful when values can't fall below some minimum. For example, a consultation might always take at least 5 minutes, with variation on top of that.
+
+The distributions with a location parameter are `Erlang`, `ErlangK`, `Gamma` and `Weibull`.
+
+### Default: location of 0
+
+**By default, `fit()` fixes the location at 0**, so the distribution starts from 0 unless you decide otherwise. This suits most healthcare simulation inputs, such as durations, lengths of stay and counts, which cannot be negative.
+
+Adding a location should be an intentional choice. Make it when you know the quantity has a minimum, or when a Q-Q plot or histogram shows that starting at 0 fits poorly.
+
+For example, our consultations always take **at least 5 minutes**, but a distribution fitted with location 0 can produce **samples below that**:
+
+```{python}
+dist = Erlang.fit(data)
+dist.sample(10_000).min()
+```
+
+### Estimating the location from the data
+
+Set `location=None` to estimate it from the data.
+
+```{python}
+dist = Erlang.fit(data, location=None)
+print(dist)
+```
+
+```{python}
+dist.sample(10_000).min()
+```
+
+### Fixing the location value
+
+You can fix location to a specific value or fit it. In this case, if we set `location=5`:
+
+```{python}
+dist = Erlang.fit(data, location=5)
+dist.sample(10_000).min()
+```
+
+For `Erlang`, `mean` and `stdev` describe the distribution *before* the location is added. This distribution therefore has a mean of about 10 + 5 = 15 minutes, which matches the mean of the data:
+
+```{python}
+print(dist)
+data.mean()
+```
+
+:::{.callout-warning}
+
+All of the data must be greater than the location you provide. Otherwise, `fit()` raises an error:
+
+```{python}
+#| error: true
+Erlang.fit(data, location=8)
+```
+
+:::
+
+## Distributions with bounds
+
+`Beta`, `Triangular` and `Uniform` have lower (and upper) limits instead of a location. Unless you supply them, these limits are estimated from the data.
+
+* For `Beta` and `Triangular`, if all the data are 0 or more but the fitted lower limit falls below 0, the lower limit is set to 0.
+* `Normal` is unbounded, so it can generate negative values. To avoid them, use its `minimum` argument. Any sampled value below the minimum is set to the minimum.
+
+Of these, only `Beta` lets you supply the limits to `fit()`. The examples below use `task_data`, which holds task durations that can only fall between 0 and 60 minutes.
+
+### Estimating bounds from the data
+
+If you don't provide the bounds, `Beta.fit()` estimates them from the data and raises a warning, because estimated bounds can be unreliable:
+
+```{python}
+with warnings.catch_warnings(record=True) as caught:
+    warnings.simplefilter("always")
+    dist = Beta.fit(task_data)
+
+print(caught[0].message)
+dist
+```
+
+### Providing bounds
+
+The estimated upper bound is about 55 minutes, not the true value of 60. Where you know the actual limits of the quantity (not just the smallest and largest values in your sample), provide both. Only the two shape parameters are then estimated.
+
+`lower_bound` and `upper_bound` must be provided together, and all data must lie strictly between them.
+
+```{python}
+Beta.fit(task_data, lower_bound=0, upper_bound=60)
+```
+
+## Distributions without a `fit()` method
+
+| Distribution | Why there is no `fit()` method |
+| - | -- |
+| `Bernoulli` | Represents a yes/no outcome rather than a continuous quantity. Its probability is just the proportion of successes in your data. |
+| `DiscreteEmpirical` | Categorical. You provide the values and their frequencies directly. |
+| `RawDiscreteEmpirical` | Categorical. Samples directly from the values you provide. |
+| `GroupedContinuousEmpirical` | Empirical, so it is created directly from your grouped data. |
+| `RawContinuousEmpirical` | Empirical, so it is created directly from your data. |
+| `FixedDistribution` | Not applicable, as it always returns a single value. |
+| `CombinationDistribution` | Combines other distributions, which you fit separately. |
+| `TruncatedDistribution` | Truncates another distribution, which you fit separately. |
+| `Hyperexponential` | A mix of several exponential phases (e.g. quick and long tasks). The data don't record which phase each duration came from, and you must choose how many phases to use, so there is no automated fit. You provide `probs` and `rates` yourself. |
