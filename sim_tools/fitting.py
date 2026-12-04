@@ -32,16 +32,21 @@ from sim_tools.distributions import (
 
 # Candidate distributions with a fit() method
 #
-# DEFAULT_DISTS fitted by default are distributions that do not
-# generate negative values under sim-tools default settings, which suits
-# healthcare simulation outputs such as durations, length of stay and counts.
-# Uniform and Beta are included because their fitted bounds are not set below
-# zero.
+# DEFAULT_DISTS are fitted by default. With default settings, none of them can
+# generate negative values, which suits healthcare simulation inputs such as
+# durations, lengths of stay and counts:
+# - Exponential, Lognormal, PearsonV, PearsonVI and Poisson have no location
+#   parameter, so always start at 0.
+# - Erlang, ErlangK, Gamma and Weibull have their location fixed at 0.
+# - Beta, Triangular and Uniform take their limits from the data. If a fitted
+#   lower limit would fall below 0, it is refitted at 0.
+# Users can choose to add a location instead, either by fixing it at a known
+# value or by estimating it from the data (see FitDist.fit()). This should be
+# an intentional choice, e.g. after the Q-Q plot or histogram shows that
+# starting at 0 fits poorly.
 #
-# OTHER_DISTS can generate negative values (Normal is unbounded; Triangular
-# can fall below zero depending on its bounds). They are only fitted if
-# requested explicitly, e.g. fit(dists=[Normal]).
-
+# OTHER_DISTS can generate negative values (Normal is unbounded), so are only
+# fitted if requested explicitly, e.g. fit(dists=[Normal]).
 DEFAULT_DISTS = [
     Beta,
     Erlang,
@@ -52,14 +57,22 @@ DEFAULT_DISTS = [
     PearsonV,
     PearsonVI,
     Poisson,
+    Triangular,
     Uniform,
     Weibull,
 ]
 OTHER_DISTS = [
     Normal,
-    Triangular,
 ]
 DISTS = DEFAULT_DISTS + OTHER_DISTS
+
+# Distributions whose fit() accepts a location argument
+LOCATION_DISTS = [
+    Erlang,
+    ErlangK,
+    Gamma,
+    Weibull,
+]
 
 
 class FitDist:
@@ -78,9 +91,15 @@ class FitDist:
         """
         self.data = validate_fit_data(data)
         self.random_seed = random_seed
+        self.location = 0.0
         self.results = {}
 
-    def fit(self, dists=None, verbose: bool = True) -> None:
+    def fit(
+        self,
+        dists=None,
+        verbose: bool = True,
+        location: float | None = 0.0,
+    ) -> None:
         """Fit candidate distributions and calculate K-S statistic.
 
         Calculate the two-sample Kolmogorov-Smirnov (K-S) statistic by
@@ -99,6 +118,17 @@ class FitDist:
         verbose : bool, default=True
             Print the ranked results and guidance on interpreting and
             using them. Set to False to suppress printing.
+        location : float or None, default=0.0
+            Location (offset) used for distributions that have one: Erlang,
+            ErlangK, Gamma and Weibull. By default it is fixed at 0, so fitted
+            distributions cannot generate negative values. Provide a number to
+            fix it at a known value (e.g., a minimum possible duration), or
+            None to estimate it from the data (estimates below 0 are replaced
+            by 0). Beta, Triangular and Uniform take their limits from the data.
+            Only change this as an intentional choice, e.g. if the Q-Q plot
+            or histogram shows that starting at 0 fits poorly. Distributions
+            without a location parameter (Exponential, Lognormal, PearsonV,
+            PearsonVI, Poisson) are unaffected and always start at 0.
 
         Raises
         ------
@@ -106,6 +136,7 @@ class FitDist:
             If any requested class is not in DISTS.
         """
         self.results = {}
+        self.location = location
 
         if dists is None:
             dists = DEFAULT_DISTS
@@ -120,10 +151,15 @@ class FitDist:
 
         for dist in dists:
             try:
+                # Pass the location to distributions that have one
+                kwargs = {}
+                if dist in LOCATION_DISTS:
+                    kwargs["location"] = location
+
                 # Fit distribution and generate the comparison sample
                 # Generate at least 10,000 observations, or match the data
                 # size if larger
-                fitted = dist.fit(self.data, random_seed=self.random_seed)
+                fitted = dist.fit(self.data, random_seed=self.random_seed, **kwargs)
                 sample = fitted.sample(size=max(len(self.data), 10_000))
 
                 # Calculate Kolmogorov-Smirnov
@@ -159,6 +195,16 @@ class FitDist:
             "values indicating closer agreement between samples. Results are\n"
             "ranked from smallest to largest K-S statistic.\n"
         )
+        if self.location is None:
+            location_text = "estimated from the data (and never below 0)"
+        else:
+            location_text = f"fixed at {self.location}"
+        print(
+            f"Location (offset): {location_text}. This applies to\n"
+            "Erlang, ErlangK, Gamma and Weibull. Beta, Triangular and Uniform\n"
+            "take their limits from the data. Other distributions have no\n"
+            "location parameter and always start at 0.\n"
+        )
         print(
             table.drop(columns="params").to_string(
                 index=False,
@@ -175,6 +221,9 @@ class FitDist:
             "which distribution is suitable for your data. For example:\n"
             "\n  plot(dist=Gamma)  Plot a chosen distribution.\n"
             "  plot(top=3)       Plot the top three successful fits.\n"
+            "\nIf starting at 0 fits poorly, you can choose to add a location:\n"
+            "\n  fit(location=5)     Fix the location at a known value.\n"
+            "  fit(location=None)  Estimate the location from the data.\n"
             "\nUsing your distribution"
             "\n-----------------------"
             "\nYou can find the fitted parameters in the 'params' column of the\n"
