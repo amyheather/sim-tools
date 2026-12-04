@@ -1386,6 +1386,12 @@ class Triangular:
         """
         data = validate_fit_data(data)
         c, loc, scale = triang.fit(data)
+
+        # The fitted lower limit can fall below the data minimum. If the data
+        # are all non-negative but the fitted lower limit is below 0, refit
+        # with the lower limit fixed at 0
+        if loc < 0 and np.all(data >= 0):
+            c, loc, scale = triang.fit(data, floc=0)
         low = loc
         mode = loc + c * scale
         high = loc + scale
@@ -2195,7 +2201,12 @@ class Erlang:
         return self.rng.gamma(shape=self.k, scale=self.theta, size=size) + self.location
 
     @classmethod
-    def fit(cls, data: ArrayLike, random_seed: int | SeedSequence | None = None):
+    def fit(
+        cls,
+        data: ArrayLike,
+        location: float | None = 0.0,
+        random_seed: int | SeedSequence | None = None,
+    ):
         """
         Create a distribution by fitting to observed data.
 
@@ -2203,6 +2214,10 @@ class Erlang:
         ----------
         data : ArrayLike
             Observed data to fit distribution to.
+        location : float or None, default=0.0
+            Offset of the distribution. Fixed at 0 by default, so the fitted
+            distribution cannot generate negative values. Provide a number to
+            fix it at a known value, or None to estimate it from the data.
         random_seed : Optional[Union[int, SeedSequence]], default=None
             A random seed or SeedSequence to reproduce samples. If None, a
             unique sample sequence is generated.
@@ -2211,8 +2226,22 @@ class Erlang:
         -------
         Erlang
             A new instance initialised with the fitted parameters.
+
+        Raises
+        ------
+        ValueError
+            If location is fixed (0 by default) and any value in `data` is
+            less than or equal to it.
         """
         data = validate_fit_data(data)
+
+        # A fixed location must be below all the data
+        if location is not None and np.any(data <= location):
+            raise ValueError(
+                f"Erlang.fit requires all data to be > {location}. Remove "
+                "values at or below this, set a lower location, or use "
+                "location=None to estimate it."
+            )
 
         # We use gamma.fit as it's just the same as erlang.fit. The only
         # difference is that erlang expects an integer shape, so will produce
@@ -2221,7 +2250,9 @@ class Erlang:
         # Fit gamma distribution. Gamma allows any positive shape, but Erlang
         # needs a whole number, so this fit is used just to find roughly
         # which integer to pick
-        shape, _, _ = gamma.fit(data)
+        # Fix location at the given value, unless asked to estimate it
+        fixed = {} if location is None else {"floc": location}
+        shape, _, _ = gamma.fit(data, **fixed)
 
         # Round shape to the nearest whole number, but don't allow it to be
         # 0 which would break everything
@@ -2229,7 +2260,7 @@ class Erlang:
 
         # Fit again, but using the k integer. Now, we are just finding the
         # best loc and scale for that integer shape
-        _, loc, scale = gamma.fit(data, f0=k)
+        _, loc, scale = gamma.fit(data, f0=k, **fixed)
 
         # Our class requires location to be non-negative
         if loc >= 0:
@@ -2401,7 +2432,12 @@ class Weibull:
         return self.scale * self.rng.weibull(self.shape, size) + self.location
 
     @classmethod
-    def fit(cls, data: ArrayLike, random_seed: int | SeedSequence | None = None):
+    def fit(
+        cls,
+        data: ArrayLike,
+        location: float | None = 0.0,
+        random_seed: int | SeedSequence | None = None,
+    ):
         """
         Create a distribution by fitting to observed data.
 
@@ -2409,6 +2445,10 @@ class Weibull:
         ----------
         data : ArrayLike
             Observed data to fit distribution to.
+        location : float or None, default=0.0
+            Offset of the distribution. Fixed at 0 by default, so the fitted
+            distribution cannot generate negative values. Provide a number to
+            fix it at a known value, or None to estimate it from the data.
         random_seed : Optional[Union[int, SeedSequence]], default=None
             A random seed or SeedSequence to reproduce samples. If None, a
             unique sample sequence is generated.
@@ -2419,7 +2459,13 @@ class Weibull:
             A new instance initialised with the fitted parameters.
         """
         data = validate_fit_data(data)
-        shape, loc, scale = weibull_min.fit(data)
+        # Estimate location from the data (only if requested)
+        if location is None:
+            shape, loc, scale = weibull_min.fit(data)
+        else:
+            if np.any(data < location):
+                raise ValueError("Weibull.fit requires all data to be >= location.")
+            shape, loc, scale = weibull_min.fit(data, floc=location)
 
         # Location must be non-negative. If the fit gives a negative value,
         # refit with the location fixed at 0 so that shape and scale are
@@ -2578,7 +2624,12 @@ class Gamma:
         return samples + self.location
 
     @classmethod
-    def fit(cls, data: ArrayLike, random_seed: int | SeedSequence | None = None):
+    def fit(
+        cls,
+        data: ArrayLike,
+        location: float | None = 0.0,
+        random_seed: int | SeedSequence | None = None,
+    ):
         """
         Create a distribution by fitting to observed data.
 
@@ -2586,6 +2637,10 @@ class Gamma:
         ----------
         data : ArrayLike
             Observed data to fit distribution to.
+        location : float or None, default=0.0
+            Offset of the distribution. Fixed at 0 by default, so the fitted
+            distribution cannot generate negative values. Provide a number to
+            fix it at a known value, or None to estimate it from the data.
         random_seed : Optional[Union[int, SeedSequence]], default=None
             A random seed or SeedSequence to reproduce samples. If None, a
             unique sample sequence is generated.
@@ -2598,20 +2653,26 @@ class Gamma:
         Raises
         ------
         ValueError
-            If any value in `data` is zero or negative. Maximum likelihood
-            estimation for the gamma distribution involves the log of each
-            observation, so zeros cannot be used. Remove zeros or use a
+            If any value in `data` is less than or equal to the location
+            (0 by default). Maximum likelihood estimation for the gamma
+            distribution involves the log of each observation minus the
+            location, so these values cannot be used. Remove zeros or use a
             distribution that allows them.
         """
         data = validate_fit_data(data)
 
-        if np.any(data <= 0):
+        min_value = 0 if location is None else location
+        if np.any(data <= min_value):
             raise ValueError(
-                "Gamma.fit requires all data to be > 0. "
+                f"Gamma.fit requires all data to be > {min_value}. "
                 "Remove zeros or use a distribution that allows them."
             )
 
-        shape, loc, scale = gamma.fit(data)
+        # Estimate location from the data (only if requested)
+        if location is None:
+            shape, loc, scale = gamma.fit(data)
+        else:
+            shape, loc, scale = gamma.fit(data, floc=location)
 
         # Location must be non-negative. If the fit gives a negative value,
         # refit with the location fixed at 0 so that alpha and beta are
@@ -2826,6 +2887,12 @@ class Beta:
                 loc=minimum - 0.05 * data_range,
                 scale=1.1 * data_range,
             )
+
+            # The estimated lower bound can fall below the data minimum. If the
+            # data are all positive but the estimated lower bound is below 0,
+            # refit with the lower bound fixed at 0
+            if loc < 0 and np.all(data > 0):
+                a, b, loc, scale = beta.fit(data, floc=0, scale=1.1 * np.max(data))
 
         return cls(
             alpha1=a,
@@ -3560,7 +3627,12 @@ class ErlangK:
         return self.rng.gamma(self.k, self.theta, size) + self.location
 
     @classmethod
-    def fit(cls, data: ArrayLike, random_seed: int | SeedSequence | None = None):
+    def fit(
+        cls,
+        data: ArrayLike,
+        location: float | None = 0.0,
+        random_seed: int | SeedSequence | None = None,
+    ):
         """
         Create a distribution by fitting to observed data.
 
@@ -3568,6 +3640,10 @@ class ErlangK:
         ----------
         data : ArrayLike
             Observed data to fit distribution to.
+        location : float or None, default=0.0
+            Offset of the distribution. Fixed at 0 by default, so the fitted
+            distribution cannot generate negative values. Provide a number to
+            fix it at a known value, or None to estimate it from the data.
         random_seed : Optional[Union[int, SeedSequence]], default=None
             A random seed or SeedSequence to reproduce samples. If None, a
             unique sample sequence is generated.
@@ -3576,8 +3652,22 @@ class ErlangK:
         -------
         ErlangK
             A new instance initialised with the fitted parameters.
+
+        Raises
+        ------
+        ValueError
+            If location is fixed (0 by default) and any value in `data` is
+            less than or equal to it.
         """
         data = validate_fit_data(data)
+
+        # A fixed location must be below all the data
+        if location is not None and np.any(data <= location):
+            raise ValueError(
+                f"ErlangK.fit requires all data to be > {location}. Remove "
+                "values at or below this, set a lower location, or use "
+                "location=None to estimate it."
+            )
 
         # We use gamma.fit as it's just the same as erlang.fit. The only
         # difference is that erlang expects an integer shape, so will produce
@@ -3586,7 +3676,9 @@ class ErlangK:
         # Fit gamma distribution. Gamma allows any positive shape, but Erlang
         # needs a whole number, so this fit is used just to find roughly
         # which integer to pick
-        shape, _, _ = gamma.fit(data)
+        # Fix location at the given value, unless asked to estimate it
+        fixed = {} if location is None else {"floc": location}
+        shape, _, _ = gamma.fit(data, **fixed)
 
         # Round shape to the nearest whole number, but don't allow it to be
         # 0 which would break everything
@@ -3594,7 +3686,7 @@ class ErlangK:
 
         # Fit again, but using the k integer. Now, we are just finding the
         # best loc and scale for that integer shape
-        _, loc, scale = gamma.fit(data, f0=k)
+        _, loc, scale = gamma.fit(data, f0=k, **fixed)
 
         # Our class requires location to be non-negative
         loc = max(loc, 0)
