@@ -437,6 +437,58 @@ def test_fit_zeroes(dist_class, params):
 @pytest.mark.parametrize(
     "dist_class, params",
     [
+        (dists.Erlang, {"mean": 6, "stdev": 3, "location": 3}),
+        (dists.ErlangK, {"k": 3, "theta": 2, "location": 3}),
+        (dists.Gamma, {"alpha": 2, "beta": 0.5, "location": 3}),
+        (dists.Weibull, {"alpha": 2, "beta": 0.5, "location": 3}),
+    ],
+    ids=lambda v: v.__name__ if isinstance(v, type) else str(v),
+)
+def test_fit_location(dist_class, params):
+    """Check location is 0 by default, but can be fixed or estimated."""
+    data = dist_class(**params, random_seed=101).sample(100_000)
+
+    # Default: location fixed at 0, so samples cannot be negative
+    fitted = dist_class.fit(data)
+    assert fitted.location == 0
+    assert np.all(fitted.sample(10_000) >= 0)
+
+    # Fixed at a value provided by the user
+    assert dist_class.fit(data, location=2).location == 2
+
+    # Estimated from the data
+    estimated = dist_class.fit(data, location=None).location
+    assert estimated == pytest.approx(params["location"], rel=0.05)
+
+
+@pytest.mark.parametrize(
+    "dist_class, params, seed, attribute",
+    [
+        (dists.Triangular, {"low": 0, "mode": 0.5, "high": 10}, 2, "low"),
+        (
+            dists.Beta,
+            {"alpha1": 1.2, "alpha2": 5, "lower_bound": 0, "upper_bound": 10},
+            4,
+            "min",
+        ),
+    ],
+    ids=lambda v: v.__name__ if isinstance(v, type) else str(v),
+)
+def test_fit_lower_limit_non_negative(dist_class, params, seed, attribute):
+    """Check fitted lower limit is not below 0 when the data are positive.
+
+    These seeds give data where the unadjusted fit estimates a lower limit
+    slightly below 0.
+    """
+    data = dist_class(**params, random_seed=seed).sample(10_000)
+    fitted = dist_class.fit(data)
+    assert getattr(fitted, attribute) >= 0
+    assert np.all(fitted.sample(10_000) >= 0)
+
+
+@pytest.mark.parametrize(
+    "dist_class, params",
+    [
         (dists.Exponential, {"mean": 5}),
         (dists.Lognormal, {"mean": 6, "stdev": 3}),
         (dists.Normal, {"mean": 6, "sigma": 3, "minimum": None}),
