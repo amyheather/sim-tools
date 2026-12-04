@@ -1,6 +1,7 @@
 Colab
 config
 Currie
+[Dd]ataframes
 docstring
 docstrings
 [Hh]yperexponential
@@ -9,6 +10,7 @@ Kelton
 [Ll]ognormal
 parallelisation
 Pythonic
+[Qq]uantiles
 Rosser
 Sammi
 stochasticity
