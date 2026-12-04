@@ -2,7 +2,7 @@
 title: User Guide
 ---
 
-The User Guide is organised into four themes:
+The User Guide is organised into five themes:
 
 * **Sampling:** Generate reproducible random input for your models.
 
@@ -11,3 +11,5 @@ The User Guide is organised into four themes:
 * **Output analysis:** Tools to help you plan the number of replications.
 
 * **Optimisation:** Optimisation via simulation procedures.
+
+* **Fitting:** Fitting distributions and assessing goodness-of-fit.
