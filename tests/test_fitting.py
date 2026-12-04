@@ -43,7 +43,7 @@ def test_fitdist_plot_top_candidate(fitter):
     """Return both plot types for the highest-ranked candidate."""
     expected_name = fitter.get_results().iloc[0]["distribution"]
 
-    figures = fitter.plot(top=1, show=False)
+    figures = fitter.plot(top=1)
 
     assert list(figures) == [expected_name]
     assert set(figures[expected_name]) == {"qq_plot", "hist_plot"}
