@@ -1,14 +1,14 @@
 Colab
 config
 Currie
-docstring
-docstrings
+docstrings?
 [Hh]yperexponential
 IATs
 Kelton
 [Ll]ognormal
 parallelisation
 Pythonic
+[Qq]uantiles?
 Rosser
 Sammi
 stochasticity
