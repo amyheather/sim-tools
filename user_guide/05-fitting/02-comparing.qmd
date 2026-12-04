@@ -1,0 +1,152 @@
+---
+title: Comparing distributions with FitDist
+---
+
+The process of selecting the most appropriate statistical distributions to use in your model is called input modelling.
+
+`FitDist` fits many sim-tools distributions to one sample of data and helps you compare them. For each distribution it gives you a:
+
+* **Kolmogorov-Smirnov (K-S) statistic**, used to rank the fits (smaller is closer).
+* **Q-Q plot**, comparing observed and fitted quantiles.
+* **histogram**, overlaying observed and fitted values.
+
+::: {.callout-important}
+Don't choose a distribution from the K-S statistic alone. Use it to rank candidates, then check the plots.
+:::
+
+```{python}
+import numpy as np
+import pandas as pd
+
+from sim_tools.distributions import Erlang, Gamma, Lognormal, PearsonV
+from sim_tools.fitting import FitDist
+```
+
+## Example 1: a good fit
+
+Synthetic appointment durations in minutes:
+
+```{python}
+data = Lognormal(mean=30, stdev=15, random_seed=1).sample(1000)
+```
+
+Create an instance of `FitDist`, then call `fit()`. By default, it fits all the distributions that are suitable for non-negative data and prints a ranked table.
+
+```{python}
+#| warning: false
+fitter = FitDist(data, random_seed=1)
+fitter.fit()
+```
+
+Plot the best three fits:
+
+```{python}
+fitter.plot(top=3)
+```
+
+In a good fit, the Q-Q points lie close to the 45° line and the two histograms overlap.
+
+You can get the results as a table, including the fitted parameters:
+
+```{python}
+fitter.get_results()
+```
+
+To use a fitted distribution in your model, pass its parameters to the class:
+
+```{python}
+params = fitter.results["Lognormal"]["params"]
+Lognormal(**params)
+```
+
+## Example 2: when a location is needed
+
+Let's make a new synthetic data sample:
+
+```{python}
+data_min = Erlang(mean=10, stdev=10, location=20, random_seed=1).sample(1000)
+```
+
+This time, we'll run `fit()` with `verbose=False` to suppress the information message. We can still return the fitting results dataframe with `get_results()`.
+
+We'll also choose just a few distributions to try by setting `dists=`.
+
+By default, location is fixed at 0:
+
+```{python}
+#| warning: false
+fitter = FitDist(data_min, random_seed=1)
+fitter.fit(dists=[Gamma], verbose=False)
+fitter.get_results()
+fitter.plot()
+```
+
+Look at the lower-left of the Q-Q plot. The observed values start at about 20 but the fitted distribution generates values below that, so the points curve away from the line. The histograms show the same thing, with fitted values spread into a region where there is no data.
+
+This is the signal that starting at 0 fits poorly. If you know the minimum, fix the location:
+
+```{python}
+fitter.fit(dists=[Gamma], verbose=False, location=20)
+fitter.get_results()
+fitter.plot(top=1)
+```
+
+If you don't know it, estimate it from the data:
+
+```{python}
+fitter.fit(dists=[Gamma], verbose=False, location=None)
+fitter.get_results()
+fitter.plot()
+```
+
+Location only applies to `Erlang`, `ErlangK`, `Gamma` and `Weibull`.
+
+## Example 3: when nothing fits
+
+Sometimes the data come from a mixture, for example quick routine tasks and a separate group of long complex ones:
+
+```{python}
+quick = Lognormal(mean=10, stdev=3, random_seed=1).sample(700)
+long = Lognormal(mean=60, stdev=15, random_seed=2).sample(300)
+data_mixed = np.concatenate([quick, long])
+```
+
+```{python}
+#| warning: False
+fitter = FitDist(data_mixed, random_seed=1)
+fitter.fit(verbose=False)
+fitter.get_results()
+```
+
+Let's take a look at two examples...
+
+```{python}
+fitter.plot(Erlang)
+```
+
+The histogram of the data has two humps, which none of the distributions fit well. The Q-Q plot is S-shaped. A distribution may still rank high on K-S, but it is only the least bad option.
+
+Possible responses:
+
+* Split the data into the two groups and fit each separately.
+* Use an empirical distribution (see [Distributions without a `fit()` method](01-fitting.qmd)).
+
+```{python}
+fitter.plot(PearsonV)
+```
+
+Some distributions (like `PearsonV`) can have very heavy right tails. A few generated values can be many times larger than anything in your data. The histogram's x-axis stretches to include them, so the bars for your data appear squashed on the left. The Q-Q plot compares quantiles, so it stretches less.
+
+A wide axis is a warning sign. The fitted distribution can generate values far outside what you have observed, which may be implausible for your model. Compare the observed maximum with the fitted sample's maximum and 99.9th percentile:
+
+```{python}
+pearson_sample = fitter.results["PearsonV"]["sample"]
+
+pd.DataFrame(
+    {
+        "Observed": [data_mixed.max(), np.percentile(data_mixed, 99.9)],
+        "PearsonV sample": [pearson_sample.max(), np.percentile(pearson_sample, 99.9)],
+    },
+    index=["Maximum", "99.9th percentile"],
+).round(1)
+```
