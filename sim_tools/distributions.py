@@ -122,6 +122,7 @@ from sim_tools._validation import (
     is_probability,
     is_probability_vector,
     validate,
+    validate_fit_data,
 )
 
 T = TypeVar("T", bound=type)
@@ -731,8 +732,26 @@ class Exponential:
         self.rng = np.random.default_rng(random_seed)
         self.mean = mean
 
-    def __repr__(self):
-        return f"Exponential(mean={self.mean})"
+    def __repr__(self) -> str:
+        """Return the class name and constructor parameters as a string."""
+        params = ", ".join(
+            f"{name}={value}" for name, value in self.get_params().items()
+        )
+        return f"{type(self).__name__}({params})"
+
+    def get_params(self) -> dict[str, float]:
+        """
+        Return distribution parameters using constructor argument names.
+
+        Returns
+        -------
+        dict[str, float]
+            Parameters keyed by their constructor argument names. Excludes
+            the random seed and random number generator state.
+        """
+        return {
+            "mean": self.mean,
+        }
 
     def sample(
         self, size: int | tuple[int, ...] | None = None
@@ -775,7 +794,7 @@ class Exponential:
         Exponential
             A new instance initialised with the fitted parameters.
         """
-        data = np.asarray(data, dtype=np.float64)
+        data = validate_fit_data(data)
         mean = np.mean(data)
         return cls(mean=mean, random_seed=random_seed)
 
@@ -881,8 +900,27 @@ class Lognormal:
         self.mean = mean
         self.stdev = stdev
 
-    def __repr__(self):
-        return f"Lognormal(mean={self.mean}, stdev={self.stdev})"
+    def __repr__(self) -> str:
+        """Return the class name and constructor parameters as a string."""
+        params = ", ".join(
+            f"{name}={value}" for name, value in self.get_params().items()
+        )
+        return f"{type(self).__name__}({params})"
+
+    def get_params(self) -> dict[str, float]:
+        """
+        Return distribution parameters using constructor argument names.
+
+        Returns
+        -------
+        dict[str, float]
+            Parameters keyed by their constructor argument names. Excludes
+            the random seed and random number generator state.
+        """
+        return {
+            "mean": self.mean,
+            "stdev": self.stdev,
+        }
 
     def normal_moments_from_lognormal(self, m: float, v: float) -> tuple[float, float]:
         """
@@ -953,7 +991,7 @@ class Lognormal:
         Lognormal
             A new instance initialised with the fitted parameters.
         """
-        data = np.asarray(data, dtype=np.float64)
+        data = validate_fit_data(data)
         mean = np.mean(data)
         stdev = np.std(data)
         return cls(mean=mean, stdev=stdev, random_seed=random_seed)
@@ -1009,13 +1047,28 @@ class Normal:
         self.sigma = sigma
         self.minimum = minimum
 
-    def __repr__(self):
-        if self.minimum is None:
-            return f"Normal(mean={self.mean}, sigma={self.sigma})"
-        return (
-            f"Normal(mean={self.mean}, sigma={self.sigma}, "
-            + f"minimum={self.minimum})"
+    def __repr__(self) -> str:
+        """Return the class name and constructor parameters as a string."""
+        params = ", ".join(
+            f"{name}={value}" for name, value in self.get_params().items()
         )
+        return f"{type(self).__name__}({params})"
+
+    def get_params(self) -> dict[str, float]:
+        """
+        Return distribution parameters using constructor argument names.
+
+        Returns
+        -------
+        dict[str, float]
+            Parameters keyed by their constructor argument names. Excludes
+            the random seed and random number generator state.
+        """
+        return {
+            "mean": self.mean,
+            "sigma": self.sigma,
+            "minimum": self.minimum,
+        }
 
     def sample(
         self, size: int | tuple[int, ...] | None = None
@@ -1082,7 +1135,7 @@ class Normal:
         Normal
             A new instance initialised with the fitted parameters.
         """
-        data = np.asarray(data, dtype=np.float64)
+        data = validate_fit_data(data)
 
         if minimum is None:
             return cls(
@@ -1146,8 +1199,27 @@ class Uniform:
         self.low = low
         self.high = high
 
-    def __repr__(self):
-        return f"Uniform(low={self.low}, high={self.high})"
+    def __repr__(self) -> str:
+        """Return the class name and constructor parameters as a string."""
+        params = ", ".join(
+            f"{name}={value}" for name, value in self.get_params().items()
+        )
+        return f"{type(self).__name__}({params})"
+
+    def get_params(self) -> dict[str, float]:
+        """
+        Return distribution parameters using constructor argument names.
+
+        Returns
+        -------
+        dict[str, float]
+            Parameters keyed by their constructor argument names. Excludes
+            the random seed and random number generator state.
+        """
+        return {
+            "low": self.low,
+            "high": self.high,
+        }
 
     def sample(
         self, size: int | tuple[int, ...] | None = None
@@ -1190,7 +1262,7 @@ class Uniform:
         Uniform
             A new instance initialised with the fitted parameters.
         """
-        data = np.asarray(data, dtype=np.float64)
+        data = validate_fit_data(data)
         minimum = np.min(data)
         maximum = np.max(data)
         return cls(low=minimum, high=maximum, random_seed=random_seed)
@@ -1245,8 +1317,28 @@ class Triangular:
         self.high = high
         self.mode = mode
 
-    def __repr__(self):
-        return f"Triangular(low={self.low}, mode={self.mode}, high={self.high})"
+    def __repr__(self) -> str:
+        """Return the class name and constructor parameters as a string."""
+        params = ", ".join(
+            f"{name}={value}" for name, value in self.get_params().items()
+        )
+        return f"{type(self).__name__}({params})"
+
+    def get_params(self) -> dict[str, float]:
+        """
+        Return distribution parameters using constructor argument names.
+
+        Returns
+        -------
+        dict[str, float]
+            Parameters keyed by their constructor argument names. Excludes
+            the random seed and random number generator state.
+        """
+        return {
+            "low": self.low,
+            "mode": self.mode,
+            "high": self.high,
+        }
 
     def sample(
         self, size: int | tuple[int, ...] | None = None
@@ -1292,8 +1384,14 @@ class Triangular:
         Triangular
             A new instance initialised with the fitted parameters.
         """
-        data = np.asarray(data, dtype=np.float64)
+        data = validate_fit_data(data)
         c, loc, scale = triang.fit(data)
+
+        # The fitted lower limit can fall below the data minimum. If the data
+        # are all non-negative but the fitted lower limit is below 0, refit
+        # with the lower limit fixed at 0
+        if loc < 0 and np.all(data >= 0):
+            c, loc, scale = triang.fit(data, floc=0)
         low = loc
         mode = loc + c * scale
         high = loc + scale
@@ -2056,13 +2154,28 @@ class Erlang:
         # theta also referred to as scale
         self.theta = mean / self.k
 
-    def __repr__(self):
-        if self.location == 0.0:
-            return f"Erlang(mean={self.mean}, stdev={self.stdev})"
-        return (
-            f"Erlang(mean={self.mean}, stdev={self.stdev}, "
-            + f"location={self.location})"
+    def __repr__(self) -> str:
+        """Return the class name and constructor parameters as a string."""
+        params = ", ".join(
+            f"{name}={value}" for name, value in self.get_params().items()
         )
+        return f"{type(self).__name__}({params})"
+
+    def get_params(self) -> dict[str, float]:
+        """
+        Return distribution parameters using constructor argument names.
+
+        Returns
+        -------
+        dict[str, float]
+            Parameters keyed by their constructor argument names. Excludes
+            the random seed and random number generator state.
+        """
+        return {
+            "mean": self.mean,
+            "stdev": self.stdev,
+            "location": self.location,
+        }
 
     def sample(
         self, size: int | tuple[int, ...] | None = None
@@ -2088,7 +2201,12 @@ class Erlang:
         return self.rng.gamma(shape=self.k, scale=self.theta, size=size) + self.location
 
     @classmethod
-    def fit(cls, data: ArrayLike, random_seed: int | SeedSequence | None = None):
+    def fit(
+        cls,
+        data: ArrayLike,
+        location: float | None = 0.0,
+        random_seed: int | SeedSequence | None = None,
+    ):
         """
         Create a distribution by fitting to observed data.
 
@@ -2096,6 +2214,10 @@ class Erlang:
         ----------
         data : ArrayLike
             Observed data to fit distribution to.
+        location : float or None, default=0.0
+            Offset of the distribution. Fixed at 0 by default, so the fitted
+            distribution cannot generate negative values. Provide a number to
+            fix it at a known value, or None to estimate it from the data.
         random_seed : Optional[Union[int, SeedSequence]], default=None
             A random seed or SeedSequence to reproduce samples. If None, a
             unique sample sequence is generated.
@@ -2104,8 +2226,22 @@ class Erlang:
         -------
         Erlang
             A new instance initialised with the fitted parameters.
+
+        Raises
+        ------
+        ValueError
+            If location is fixed (0 by default) and any value in `data` is
+            less than or equal to it.
         """
-        data = np.asarray(data, dtype=np.float64)
+        data = validate_fit_data(data)
+
+        # A fixed location must be below all the data
+        if location is not None and np.any(data <= location):
+            raise ValueError(
+                f"Erlang.fit requires all data to be > {location}. Remove "
+                "values at or below this, set a lower location, or use "
+                "location=None to estimate it."
+            )
 
         # We use gamma.fit as it's just the same as erlang.fit. The only
         # difference is that erlang expects an integer shape, so will produce
@@ -2114,7 +2250,9 @@ class Erlang:
         # Fit gamma distribution. Gamma allows any positive shape, but Erlang
         # needs a whole number, so this fit is used just to find roughly
         # which integer to pick
-        shape, _, _ = gamma.fit(data)
+        # Fix location at the given value, unless asked to estimate it
+        fixed = {} if location is None else {"floc": location}
+        shape, _, _ = gamma.fit(data, **fixed)
 
         # Round shape to the nearest whole number, but don't allow it to be
         # 0 which would break everything
@@ -2122,7 +2260,7 @@ class Erlang:
 
         # Fit again, but using the k integer. Now, we are just finding the
         # best loc and scale for that integer shape
-        _, loc, scale = gamma.fit(data, f0=k)
+        _, loc, scale = gamma.fit(data, f0=k, **fixed)
 
         # Our class requires location to be non-negative
         if loc >= 0:
@@ -2215,13 +2353,28 @@ class Weibull:
         self.scale = beta
         self.location = location
 
-    def __repr__(self):
-        if self.location == 0.0:
-            return f"Weibull(alpha={self.shape}, beta={self.scale})"
-        return (
-            f"Weibull(alpha={self.shape}, beta={self.scale}, "
-            + f"location={self.location})"
+    def __repr__(self) -> str:
+        """Return the class name and constructor parameters as a string."""
+        params = ", ".join(
+            f"{name}={value}" for name, value in self.get_params().items()
         )
+        return f"{type(self).__name__}({params})"
+
+    def get_params(self) -> dict[str, float]:
+        """
+        Return distribution parameters using constructor argument names.
+
+        Returns
+        -------
+        dict[str, float]
+            Parameters keyed by their constructor argument names. Excludes
+            the random seed and random number generator state.
+        """
+        return {
+            "alpha": self.shape,
+            "beta": self.scale,
+            "location": self.location,
+        }
 
     @property
     def mean(self) -> float:
@@ -2279,7 +2432,12 @@ class Weibull:
         return self.scale * self.rng.weibull(self.shape, size) + self.location
 
     @classmethod
-    def fit(cls, data: ArrayLike, random_seed: int | SeedSequence | None = None):
+    def fit(
+        cls,
+        data: ArrayLike,
+        location: float | None = 0.0,
+        random_seed: int | SeedSequence | None = None,
+    ):
         """
         Create a distribution by fitting to observed data.
 
@@ -2287,6 +2445,10 @@ class Weibull:
         ----------
         data : ArrayLike
             Observed data to fit distribution to.
+        location : float or None, default=0.0
+            Offset of the distribution. Fixed at 0 by default, so the fitted
+            distribution cannot generate negative values. Provide a number to
+            fix it at a known value, or None to estimate it from the data.
         random_seed : Optional[Union[int, SeedSequence]], default=None
             A random seed or SeedSequence to reproduce samples. If None, a
             unique sample sequence is generated.
@@ -2296,8 +2458,14 @@ class Weibull:
         Weibull
             A new instance initialised with the fitted parameters.
         """
-        data = np.asarray(data, dtype=np.float64)
-        shape, loc, scale = weibull_min.fit(data)
+        data = validate_fit_data(data)
+        # Estimate location from the data (only if requested)
+        if location is None:
+            shape, loc, scale = weibull_min.fit(data)
+        else:
+            if np.any(data < location):
+                raise ValueError("Weibull.fit requires all data to be >= location.")
+            shape, loc, scale = weibull_min.fit(data, floc=location)
 
         # Location must be non-negative. If the fit gives a negative value,
         # refit with the location fixed at 0 so that shape and scale are
@@ -2359,13 +2527,28 @@ class Gamma:
         self.beta = beta  # scale
         self.location = location
 
-    def __repr__(self):
-        if self.location == 0.0:
-            return f"Gamma(alpha={self.alpha}, beta={self.beta})"
-        return (
-            f"Gamma(alpha={self.alpha}, beta={self.beta}, "
-            + f"location={self.location})"
+    def __repr__(self) -> str:
+        """Return the class name and constructor parameters as a string."""
+        params = ", ".join(
+            f"{name}={value}" for name, value in self.get_params().items()
         )
+        return f"{type(self).__name__}({params})"
+
+    def get_params(self) -> dict[str, float]:
+        """
+        Return distribution parameters using constructor argument names.
+
+        Returns
+        -------
+        dict[str, float]
+            Parameters keyed by their constructor argument names. Excludes
+            the random seed and random number generator state.
+        """
+        return {
+            "alpha": self.alpha,
+            "beta": self.beta,
+            "location": self.location,
+        }
 
     @property
     def mean(self) -> float:
@@ -2441,7 +2624,12 @@ class Gamma:
         return samples + self.location
 
     @classmethod
-    def fit(cls, data: ArrayLike, random_seed: int | SeedSequence | None = None):
+    def fit(
+        cls,
+        data: ArrayLike,
+        location: float | None = 0.0,
+        random_seed: int | SeedSequence | None = None,
+    ):
         """
         Create a distribution by fitting to observed data.
 
@@ -2449,6 +2637,10 @@ class Gamma:
         ----------
         data : ArrayLike
             Observed data to fit distribution to.
+        location : float or None, default=0.0
+            Offset of the distribution. Fixed at 0 by default, so the fitted
+            distribution cannot generate negative values. Provide a number to
+            fix it at a known value, or None to estimate it from the data.
         random_seed : Optional[Union[int, SeedSequence]], default=None
             A random seed or SeedSequence to reproduce samples. If None, a
             unique sample sequence is generated.
@@ -2461,20 +2653,26 @@ class Gamma:
         Raises
         ------
         ValueError
-            If any value in `data` is zero or negative. Maximum likelihood
-            estimation for the gamma distribution involves the log of each
-            observation, so zeros cannot be used. Remove zeros or use a
+            If any value in `data` is less than or equal to the location
+            (0 by default). Maximum likelihood estimation for the gamma
+            distribution involves the log of each observation minus the
+            location, so these values cannot be used. Remove zeros or use a
             distribution that allows them.
         """
-        data = np.asarray(data, dtype=np.float64)
+        data = validate_fit_data(data)
 
-        if np.any(data <= 0):
+        min_value = 0 if location is None else location
+        if np.any(data <= min_value):
             raise ValueError(
-                "Gamma.fit requires all data to be > 0. "
+                f"Gamma.fit requires all data to be > {min_value}. "
                 "Remove zeros or use a distribution that allows them."
             )
 
-        shape, loc, scale = gamma.fit(data)
+        # Estimate location from the data (only if requested)
+        if location is None:
+            shape, loc, scale = gamma.fit(data)
+        else:
+            shape, loc, scale = gamma.fit(data, floc=location)
 
         # Location must be non-negative. If the fit gives a negative value,
         # refit with the location fixed at 0 so that alpha and beta are
@@ -2491,7 +2689,8 @@ class Beta:
     Beta distribution implementation.
 
     A flexible continuous probability distribution defined on the interval
-    [0,1], which can be rescaled to any arbitrary interval [min, max].
+    [0,1], which can be rescaled to any arbitrary interval
+    [lower_bound, upper_bound].
 
     As defined in Simulation Modeling and Analysis (Law, 2007).
 
@@ -2551,13 +2750,29 @@ class Beta:
         self.min = lower_bound
         self.max = upper_bound
 
-    def __repr__(self):
-        if self.min == 0.0 and self.max == 1.0:
-            return f"Beta(alpha1={self.alpha1}, alpha2={self.alpha2})"
-        return (
-            f"Beta(alpha1={self.alpha1}, alpha2={self.alpha2}, "
-            + f"lower_bound={self.min}, upper_bound={self.max})"
+    def __repr__(self) -> str:
+        """Return the class name and constructor parameters as a string."""
+        params = ", ".join(
+            f"{name}={value}" for name, value in self.get_params().items()
         )
+        return f"{type(self).__name__}({params})"
+
+    def get_params(self) -> dict[str, float]:
+        """
+        Return distribution parameters using constructor argument names.
+
+        Returns
+        -------
+        dict[str, float]
+            Parameters keyed by their constructor argument names. Excludes
+            the random seed and random number generator state.
+        """
+        return {
+            "alpha1": self.alpha1,
+            "alpha2": self.alpha2,
+            "lower_bound": self.min,
+            "upper_bound": self.max,
+        }
 
     def sample(
         self, size: int | tuple[int, ...] | None = None
@@ -2588,19 +2803,18 @@ class Beta:
     def fit(
         cls,
         data: ArrayLike,
-        lower_bound: float = None,
-        upper_bound: float = None,
+        lower_bound: float | None = None,
+        upper_bound: float | None = None,
         random_seed: int | SeedSequence | None = None,
     ):
         """
         Create a distribution by fitting to observed data.
 
         Ideally, supply the true bounds of the quantity. They are then held
-        fixed and only the two shape parameters are estimated, which is more
-        accurate and stable. If the bounds are omitted, all four parameters
-        (two shapes and two bounds) are estimated from the data. This is less
-        reliable, particularly when a shape parameter is below 1, and a
-        warning is raised.
+        fixed and only the two shape parameters are estimated. If the bounds
+        are omitted, all four parameters (two shapes and two bounds) are
+        estimated from the data. This is less reliable, particularly when a
+        shape parameter is below 1, and a warning is raised.
 
         Parameters
         ----------
@@ -2625,7 +2839,21 @@ class Beta:
             If the bounds are not both provided, so they are estimated from
             the data.
         """
-        data = np.asarray(data, dtype=np.float64)
+        data = validate_fit_data(data)
+
+        if (lower_bound is None) != (upper_bound is None):
+            raise ValueError("lower_bound and upper_bound must be provided together.")
+
+        # Validation of the provided boundaries
+        if lower_bound is not None:
+            validate(lower_bound, "lower_bound", is_numeric)
+            validate(upper_bound, "upper_bound", is_numeric)
+            is_ordered_pair(lower_bound, upper_bound, "lower_bound", "upper_bound")
+            if np.any((data <= lower_bound) | (data >= upper_bound)):
+                raise ValueError(
+                    "Beta.fit requires all data to be strictly between "
+                    "lower_bound and upper_bound when bounds are fixed."
+                )
 
         # When we have known bounds, we fix them (using floc and fscale) and
         # then only estimate alpha1 and alpha2. This is the recommended way to
@@ -2633,19 +2861,18 @@ class Beta:
         # estimate the bounds as well is unreliable as the problem is
         # unbounded. In scipy, loc is the lower bound and scale is the width
         # of the interval
-        if lower_bound is not None and upper_bound is not None:
+        if lower_bound is not None:
             a, b, loc, scale = beta.fit(
                 data, floc=lower_bound, fscale=upper_bound - lower_bound
             )
 
-        # If bounds are unknown, estimate all four parameters. We can't use
-        # the minimum and maximum as the bounds as that will break fit -
-        # instead we set the bounds to slightly wider the data so every
-        # observation is strictly inside the bounds
+        # If bounds are unknown, estimate all four parameters, starting with
+        # an interval slightly wider than the observed data. These are initial
+        # guesses, not fixed bounds
         else:
             warnings.warn(
-                "Beta.fit() was not given both lower_bound and upper_bound, "
-                "so the bounds are being estimated from the data. This can be "
+                "Beta.fit() was not provided lower_bound and upper_bound "
+                "so these are being estimated from the data. This can be "
                 "unreliable, especially if a shape parameter is below 1. "
                 "Where possible, provide the actual limits of the quantity "
                 "(not the sample minimum and maximum).",
@@ -2660,6 +2887,12 @@ class Beta:
                 loc=minimum - 0.05 * data_range,
                 scale=1.1 * data_range,
             )
+
+            # The estimated lower bound can fall below the data minimum. If the
+            # data are all positive but the estimated lower bound is below 0,
+            # refit with the lower bound fixed at 0
+            if loc < 0 and np.all(data > 0):
+                a, b, loc, scale = beta.fit(data, floc=0, scale=1.1 * np.max(data))
 
         return cls(
             alpha1=a,
@@ -2985,8 +3218,27 @@ class PearsonV:
         self.alpha = alpha  # shape
         self.beta = beta  # scale
 
-    def __repr__(self):
-        return f"PearsonV(alpha={self.alpha}, beta={self.beta})"
+    def __repr__(self) -> str:
+        """Return the class name and constructor parameters as a string."""
+        params = ", ".join(
+            f"{name}={value}" for name, value in self.get_params().items()
+        )
+        return f"{type(self).__name__}({params})"
+
+    def get_params(self) -> dict[str, float]:
+        """
+        Return distribution parameters using constructor argument names.
+
+        Returns
+        -------
+        dict[str, float]
+            Parameters keyed by their constructor argument names. Excludes
+            the random seed and random number generator state.
+        """
+        return {
+            "alpha": self.alpha,
+            "beta": self.beta,
+        }
 
     @property
     def mean(self) -> float:
@@ -3069,7 +3321,7 @@ class PearsonV:
         PearsonV
             A new instance initialised with the fitted parameters.
         """
-        data = np.asarray(data, dtype=np.float64)
+        data = validate_fit_data(data)
         # Fixed floc=0 as sim-tools PearsonV doesn't accept location parameter
         a, loc, scale = invgamma.fit(data, floc=0)
         return cls(alpha=a, beta=scale, random_seed=random_seed)
@@ -3146,11 +3398,28 @@ class PearsonVI:
         self.alpha2 = alpha2
         self.beta = beta
 
-    def __repr__(self):
-        return (
-            f"PearsonVI(alpha1={self.alpha1}, alpha2={self.alpha2}, "
-            + f"beta={self.beta})"
+    def __repr__(self) -> str:
+        """Return the class name and constructor parameters as a string."""
+        params = ", ".join(
+            f"{name}={value}" for name, value in self.get_params().items()
         )
+        return f"{type(self).__name__}({params})"
+
+    def get_params(self) -> dict[str, float]:
+        """
+        Return distribution parameters using constructor argument names.
+
+        Returns
+        -------
+        dict[str, float]
+            Parameters keyed by their constructor argument names. Excludes
+            the random seed and random number generator state.
+        """
+        return {
+            "alpha1": self.alpha1,
+            "alpha2": self.alpha2,
+            "beta": self.beta,
+        }
 
     @property
     def mean(self) -> float:
@@ -3236,7 +3505,7 @@ class PearsonVI:
         PearsonVI
             A new instance initialised with the fitted parameters.
         """
-        data = np.asarray(data, dtype=np.float64)
+        data = validate_fit_data(data)
         # Fixed floc=0 as sim-tools PearsonVI doesn't accept location parameter
         a, b, loc, scale = betaprime.fit(data, floc=0)
         return cls(alpha1=a, alpha2=b, beta=scale, random_seed=random_seed)
@@ -3301,12 +3570,28 @@ class ErlangK:
         self.theta = theta
         self.location = location
 
-    def __repr__(self):
-        if self.location == 0.0:
-            return f"ErlangK(k={self.k}, theta={self.theta})"
-        return (
-            f"ErlangK(k={self.k}, theta={self.theta}, " + f"location={self.location})"
+    def __repr__(self) -> str:
+        """Return the class name and constructor parameters as a string."""
+        params = ", ".join(
+            f"{name}={value}" for name, value in self.get_params().items()
         )
+        return f"{type(self).__name__}({params})"
+
+    def get_params(self) -> dict[str, float]:
+        """
+        Return distribution parameters using constructor argument names.
+
+        Returns
+        -------
+        dict[str, float]
+            Parameters keyed by their constructor argument names. Excludes
+            the random seed and random number generator state.
+        """
+        return {
+            "k": self.k,
+            "theta": self.theta,
+            "location": self.location,
+        }
 
     @property
     def mean(self) -> float:
@@ -3342,7 +3627,12 @@ class ErlangK:
         return self.rng.gamma(self.k, self.theta, size) + self.location
 
     @classmethod
-    def fit(cls, data: ArrayLike, random_seed: int | SeedSequence | None = None):
+    def fit(
+        cls,
+        data: ArrayLike,
+        location: float | None = 0.0,
+        random_seed: int | SeedSequence | None = None,
+    ):
         """
         Create a distribution by fitting to observed data.
 
@@ -3350,6 +3640,10 @@ class ErlangK:
         ----------
         data : ArrayLike
             Observed data to fit distribution to.
+        location : float or None, default=0.0
+            Offset of the distribution. Fixed at 0 by default, so the fitted
+            distribution cannot generate negative values. Provide a number to
+            fix it at a known value, or None to estimate it from the data.
         random_seed : Optional[Union[int, SeedSequence]], default=None
             A random seed or SeedSequence to reproduce samples. If None, a
             unique sample sequence is generated.
@@ -3358,8 +3652,22 @@ class ErlangK:
         -------
         ErlangK
             A new instance initialised with the fitted parameters.
+
+        Raises
+        ------
+        ValueError
+            If location is fixed (0 by default) and any value in `data` is
+            less than or equal to it.
         """
-        data = np.asarray(data, dtype=np.float64)
+        data = validate_fit_data(data)
+
+        # A fixed location must be below all the data
+        if location is not None and np.any(data <= location):
+            raise ValueError(
+                f"ErlangK.fit requires all data to be > {location}. Remove "
+                "values at or below this, set a lower location, or use "
+                "location=None to estimate it."
+            )
 
         # We use gamma.fit as it's just the same as erlang.fit. The only
         # difference is that erlang expects an integer shape, so will produce
@@ -3368,7 +3676,9 @@ class ErlangK:
         # Fit gamma distribution. Gamma allows any positive shape, but Erlang
         # needs a whole number, so this fit is used just to find roughly
         # which integer to pick
-        shape, _, _ = gamma.fit(data)
+        # Fix location at the given value, unless asked to estimate it
+        fixed = {} if location is None else {"floc": location}
+        shape, _, _ = gamma.fit(data, **fixed)
 
         # Round shape to the nearest whole number, but don't allow it to be
         # 0 which would break everything
@@ -3376,7 +3686,7 @@ class ErlangK:
 
         # Fit again, but using the k integer. Now, we are just finding the
         # best loc and scale for that integer shape
-        _, loc, scale = gamma.fit(data, f0=k)
+        _, loc, scale = gamma.fit(data, f0=k, **fixed)
 
         # Our class requires location to be non-negative
         loc = max(loc, 0)
@@ -3420,8 +3730,26 @@ class Poisson:
         self.rng = np.random.default_rng(random_seed)
         self.rate = rate
 
-    def __repr__(self):
-        return f"Poisson(rate={self.rate})"
+    def __repr__(self) -> str:
+        """Return the class name and constructor parameters as a string."""
+        params = ", ".join(
+            f"{name}={value}" for name, value in self.get_params().items()
+        )
+        return f"{type(self).__name__}({params})"
+
+    def get_params(self) -> dict[str, float]:
+        """
+        Return distribution parameters using constructor argument names.
+
+        Returns
+        -------
+        dict[str, float]
+            Parameters keyed by their constructor argument names. Excludes
+            the random seed and random number generator state.
+        """
+        return {
+            "rate": self.rate,
+        }
 
     def sample(
         self, size: int | tuple[int, ...] | None = None
@@ -3454,7 +3782,9 @@ class Poisson:
         Parameters
         ----------
         data : ArrayLike
-            Observed data to fit distribution to.
+            Observed data to fit distribution to. These are expected to be
+            observed counts in an interval (as Poisson is fit with rate
+            which is mean number of events in a time period).
         random_seed : Optional[Union[int, SeedSequence]], default=None
             A random seed or SeedSequence to reproduce samples. If None, a
             unique sample sequence is generated.
@@ -3464,7 +3794,7 @@ class Poisson:
         Poisson
             A new instance initialised with the fitted parameters.
         """
-        data = np.asarray(data, dtype=np.float64)
+        data = validate_fit_data(data)
         mean = np.mean(data)
         return cls(rate=mean, random_seed=random_seed)
 

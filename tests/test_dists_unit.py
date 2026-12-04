@@ -359,8 +359,12 @@ def test_fit(dist_class, params):
     original = dist_class(**params, random_seed=101)
     data = original.sample(100_000)
 
-    # Check estimated parameters from fit() match known parameters used
+    # Check estimated parameters from fit() match known parameters used.
+    # Location is fixed at 0 by default, so estimate it here, as this test
+    # checks that fit() can recover the parameters used
     fit_kwargs = {}
+    if dist_class in (dists.Erlang, dists.ErlangK, dists.Gamma, dists.Weibull):
+        fit_kwargs = {"location": None}
     if dist_class is dists.Beta and min(params["alpha1"], params["alpha2"]) < 1:
         fit_kwargs = {
             "lower_bound": params["lower_bound"],
@@ -420,10 +424,90 @@ def test_fit_zeroes(dist_class, params):
     data = original.sample(100_000)
     data[:10] = 0
 
-    if dist_class is dists.Gamma:
+    # Location is fixed at 0 by default, and these require all data > location
+    if dist_class in (dists.Gamma, dists.Erlang, dists.ErlangK):
         with pytest.raises(ValueError, match="> 0"):
             dist_class.fit(data)
     else:
         fitted = dist_class.fit(data)
         assert isinstance(fitted, dist_class)
         assert np.all(np.isfinite(fitted.sample(1_000)))
+
+
+@pytest.mark.parametrize(
+    "dist_class, params",
+    [
+        (dists.Erlang, {"mean": 6, "stdev": 3, "location": 3}),
+        (dists.ErlangK, {"k": 3, "theta": 2, "location": 3}),
+        (dists.Gamma, {"alpha": 2, "beta": 0.5, "location": 3}),
+        (dists.Weibull, {"alpha": 2, "beta": 0.5, "location": 3}),
+    ],
+    ids=lambda v: v.__name__ if isinstance(v, type) else str(v),
+)
+def test_fit_location(dist_class, params):
+    """Check location is 0 by default, but can be fixed or estimated."""
+    data = dist_class(**params, random_seed=101).sample(100_000)
+
+    # Default: location fixed at 0, so samples cannot be negative
+    fitted = dist_class.fit(data)
+    assert fitted.location == 0
+    assert np.all(fitted.sample(10_000) >= 0)
+
+    # Fixed at a value provided by the user
+    assert dist_class.fit(data, location=2).location == 2
+
+    # Estimated from the data
+    estimated = dist_class.fit(data, location=None).location
+    assert estimated == pytest.approx(params["location"], rel=0.05)
+
+
+@pytest.mark.parametrize(
+    "dist_class, params, seed, attribute",
+    [
+        (dists.Triangular, {"low": 0, "mode": 0.5, "high": 10}, 2, "low"),
+        (
+            dists.Beta,
+            {"alpha1": 1.2, "alpha2": 5, "lower_bound": 0, "upper_bound": 10},
+            4,
+            "min",
+        ),
+    ],
+    ids=lambda v: v.__name__ if isinstance(v, type) else str(v),
+)
+def test_fit_lower_limit_non_negative(dist_class, params, seed, attribute):
+    """Check fitted lower limit is not below 0 when the data are positive.
+
+    These seeds give data where the unadjusted fit estimates a lower limit
+    slightly below 0.
+    """
+    data = dist_class(**params, random_seed=seed).sample(10_000)
+    fitted = dist_class.fit(data)
+    assert getattr(fitted, attribute) >= 0
+    assert np.all(fitted.sample(10_000) >= 0)
+
+
+@pytest.mark.parametrize(
+    "dist_class, params",
+    [
+        (dists.Exponential, {"mean": 5}),
+        (dists.Lognormal, {"mean": 6, "stdev": 3}),
+        (dists.Normal, {"mean": 6, "sigma": 3, "minimum": None}),
+        (dists.Uniform, {"low": 0, "high": 1}),
+        (dists.Triangular, {"low": -5, "mode": 0, "high": 5}),
+        (dists.Erlang, {"mean": 6, "stdev": 3, "location": 0}),
+        (dists.Weibull, {"alpha": 1, "beta": 0.5, "location": 0}),
+        (dists.Gamma, {"alpha": 2, "beta": 0.5, "location": 0}),
+        (dists.Beta, {"alpha1": 2, "alpha2": 5, "lower_bound": -3, "upper_bound": 10}),
+        (dists.PearsonV, {"alpha": 2, "beta": 0.5}),
+        (dists.PearsonVI, {"alpha1": 4, "alpha2": 5, "beta": 0.5}),
+        (dists.ErlangK, {"k": 1, "theta": 4, "location": 0}),
+        (dists.Poisson, {"rate": 0.5}),
+    ],
+)
+def test_get_params(dist_class, params):
+    """Check parameters use constructor names and reconstruct the distribution."""
+    # Create instance of the distribution
+    original = dist_class(**params, random_seed=202)
+    # Call get_params() and check it matches the params we used
+    returned_params = original.get_params()
+    assert returned_params == params
